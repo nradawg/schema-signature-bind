@@ -124,6 +124,30 @@ rename [6b803b78d308d9e3]
    2  overwrite  <- property "overwrite" (optional, schema default true, shadows the parameter default true)
 ```
 
+## Provider tool definitions and tool calls
+
+The schema and the arguments do not have to be copied out by hand. `bindTool` reads the argument schema from the tool definition you already send to the provider, and `applyToolCall` reads the arguments from the call the provider sends back:
+
+```ts
+import { bindTool, applyToolCall } from 'schema-signature-bind';
+
+const tool = { name: 'rename', description: 'Rename a file', input_schema: schema }; // Anthropic
+const bound = bindTool(rename, tool);
+
+for (const block of response.content) {
+  if (block.type === 'tool_use') applyToolCall(bound, block, { expectName: tool.name });
+}
+```
+
+| | Tool definition | Tool call |
+| --- | --- | --- |
+| Anthropic Messages | `{ name, input_schema }` | `{ type: 'tool_use', id, name, input }` |
+| OpenAI Chat Completions | `{ type: 'function', function: { name, parameters } }` | `{ id, function: { name, arguments: '<json>' } }` |
+| OpenAI Responses | `{ type: 'function', name, parameters }` | `{ type: 'function_call', call_id, name, arguments: '<json>' }` |
+| MCP | `tools/list` entry `{ name, inputSchema }` | `tools/call` params `{ name, arguments }` |
+
+`toolSchema(tool)` and `toolCall(call)` return the normalised `{ name, schema }` and `{ name, args, id }` if you want to route by name yourself. OpenAI sends arguments as a JSON string; one that does not parse (usually a response cut off by the token limit) is refused with `badArguments` and nothing is called. A call whose name differs from `expectName` is refused too. Any other shape is refused rather than guessed at.
+
 ## Injection
 
 Parameters the model must not control are supplied by the caller and left out of the schema:
@@ -152,7 +176,7 @@ An injected parameter that is also a schema property is refused, because two sou
 
 ```bash
 npm install
-npm test   # 87 tests: key order, arity, defaults, rest spreading, malformed input
+npm test   # 112 tests: key order, arity, defaults, rest spreading, malformed input, provider shapes
 ```
 
 The tests include the naive implementations as functions, so each one is shown producing the wrong answer on the same input the bound version gets right.
