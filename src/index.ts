@@ -306,3 +306,5 @@ export function bindSignature<F extends AnyFunction>(
     options.thisArg,
   );
 }
+
+export { applyToolCall, bindTool, toolCall, toolSchema, type ToolCall, type ToolFormat, type ToolSchema } from './providers.js';
